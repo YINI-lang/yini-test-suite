@@ -2,6 +2,9 @@
 
 **Changelog** for `yini-test-suite`.
 
+## Unreleased/0.4.1rc1 - 2026 December
+- **Added:** The terminal summary shows when the run started in UTC.
+
 ## 0.4.0rc1 - 2026 November
 - **Fixed:** Aligned with the latest YINI Spec RC7 rules:
   * **Updated**: `@yini lenient` in strict mode now requires a warning and successful strict validation; `@yini strict` in lenient mode still requires rejection.

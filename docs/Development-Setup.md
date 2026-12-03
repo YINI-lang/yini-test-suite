@@ -297,7 +297,7 @@ If a test case fails, `yini-test-suite` prints the difference showing the
 expected output and the actual parser output.
 
 The summary identifies the test-suite version, adapter, parser package version
-when it can be detected, YINI spec revision, and selected suite:
+when it can be detected, YINI spec revision, selected suite, and UTC start time:
 
 ```text
 YINI Test Suite Summary
@@ -306,6 +306,7 @@ Adapter: yini-parser-typescript
 Parser version: 1.6.1
 YINI spec: 1.0.0-RC.7
 Test suite: "all"
+Run started: 2026-12-03 19:42:05 UTC
 ```
 
 ## Useful Environment Variables

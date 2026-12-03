@@ -1,10 +1,12 @@
 # tests/test_runner.py
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
 import sys
+from unittest.mock import Mock
 
 import pytest
 
@@ -394,6 +396,56 @@ def test_run_suite_matrix_runs_groups_in_suite_then_mode_order(
         "YINI spec: 1.0.0-RC.7"
     )
     assert output.index("YINI spec: 1.0.0-RC.7") < output.index('Test suite: "all"')
+
+
+@pytest.mark.parametrize(
+    ("all_modes", "fail_fast"),
+    [(False, False), (True, False), (True, True)],
+    ids=["single-mode", "combined", "fail-fast"],
+)
+def test_summary_reports_utc_time_from_before_case_execution(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    all_modes: bool,
+    fail_fast: bool,
+) -> None:
+    # 1. Arrange.
+    now = datetime(2026, 12, 3, 19, 42, 5, tzinfo=timezone.utc)
+    fake_clock = Mock()
+    fake_clock.now.side_effect = lambda tz: now.astimezone(tz)
+
+    def fake_run_case_group(**kwargs: object) -> list[CaseResult]:
+        nonlocal now
+        now = now.replace(second=6)
+        return [CaseResult(tmp_path / "example.yini", passed=not fail_fast)]
+
+    monkeypatch.setattr("yini_test.runner.datetime", fake_clock)
+    monkeypatch.setattr("yini_test.runner.run_case_group", fake_run_case_group)
+    monkeypatch.setattr(
+        "yini_test.runner.detect_parser_version", lambda adapter_tokens: "not detected"
+    )
+
+    # 2. Act.
+    if all_modes:
+        exit_code = run_suite_matrix(
+            "all", ["lenient", "strict"], tmp_path, ["adapter"], fail_fast=fail_fast
+        )
+    else:
+        exit_code = run_suite("all", "lenient", tmp_path, ["adapter"])
+
+    # 3. Assert.
+    assert exit_code == (1 if fail_fast else 0)
+    fake_clock.now.assert_called_once_with(timezone.utc)
+    lines = capsys.readouterr().out.splitlines()
+    suite_line = lines.index('Test suite: "all"')
+    assert lines[suite_line + 1 : suite_line + 3] == [
+        "Run started: 2026-12-03 19:42:05 UTC",
+        "",
+    ]
+    assert " ".join(lines[suite_line + 3].split()) == (
+        "Suite Mode Passed Failed Total Duration"
+    )
 
 
 def test_run_suite_matrix_summary_lists_failed_groups(

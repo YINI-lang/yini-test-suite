@@ -9,6 +9,7 @@ expected-output loading, and diff formatting live in dedicated helper modules.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from importlib import resources
 import json
 from pathlib import Path
@@ -146,6 +147,7 @@ def run_case_groups(
     Run concrete suite/mode groups and print one combined summary.
     """
 
+    run_started_at = datetime.now(timezone.utc)
     print(f"yini-test-suite {__version__}")
 
     started_at = time.perf_counter()
@@ -214,6 +216,7 @@ def run_case_groups(
         adapter_name=format_adapter_name(adapter_tokens),
         parser_version=detect_parser_version(adapter_tokens),
         selected_suite=selected_suite,
+        run_started_at=run_started_at,
         group_summaries=group_summaries,
         total_passed=total_passed,
         total_failed=total_failed,
@@ -228,6 +231,7 @@ def print_summary(
     adapter_name: str,
     parser_version: str,
     selected_suite: str,
+    run_started_at: datetime,
     group_summaries: list[GroupSummary],
     total_passed: int,
     total_failed: int,
@@ -248,6 +252,7 @@ def print_summary(
     print(f"Parser version: {parser_version}")
     print(f"YINI spec: {get_yini_spec_revision()}")
     print(f'Test suite: "{selected_suite}"')
+    print(f"Run started: {run_started_at:%Y-%m-%d %H:%M:%S UTC}")
     print()
     print(
         f"{'Suite':<9}{'Mode':<9}{'Passed':>6}{'Failed':>8}{'Total':>7}{'Duration':>10}"
