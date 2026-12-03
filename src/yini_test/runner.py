@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from importlib import resources
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 
@@ -49,6 +51,7 @@ from yini_test.utils.formatting import format_duration
 SUMMARY_RULE = "─" * 40
 SUMMARY_RULE_FALLBACK = "-" * 40
 _ADAPTER_LAUNCHERS = {"bun", "deno", "node", "npx", "py", "python", "python3"}
+_GO_PARSER_MODULE = "github.com/YINI-lang/yini-parser-go"
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,9 +227,16 @@ def run_case_groups(
     total = total_passed + total_failed
     duration = time.perf_counter() - started_at
 
+    go_metadata = _read_go_adapter_metadata(adapter_tokens)
+    if go_metadata is None:
+        adapter_name = format_adapter_name(adapter_tokens)
+        parser_version = detect_parser_version(adapter_tokens)
+    else:
+        adapter_name, parser_version = go_metadata
+
     print_summary(
-        adapter_name=format_adapter_name(adapter_tokens),
-        parser_version=detect_parser_version(adapter_tokens),
+        adapter_name=adapter_name,
+        parser_version=parser_version,
         selected_suite=selected_suite,
         run_started_at=run_started_at,
         group_summaries=group_summaries,
@@ -346,6 +356,44 @@ def load_case_manifest() -> dict[str, object]:
     return manifest
 
 
+def _read_go_adapter_metadata(adapter_tokens: list[str]) -> tuple[str, str] | None:
+    """Read the Go parser module name and version embedded in an adapter."""
+    if not adapter_tokens:
+        return None
+
+    program = adapter_tokens[0]
+    if Path(program).stem.lower() in _ADAPTER_LAUNCHERS:
+        return None
+
+    try:
+        adapter_path = Path(resolve_executable(program))
+        if not adapter_path.is_file():
+            return None
+        # Inspect the binary without running it or downloading a Go toolchain.
+        completed = subprocess.run(
+            ["go", "version", "-m", str(adapter_path.resolve())],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=2,
+            env={**os.environ, "GOTOOLCHAIN": "local"},
+        )
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+    if completed.returncode != 0:
+        return None
+
+    for line in completed.stdout.splitlines():
+        fields = line.split("\t")
+        if fields[:3] == ["", "mod", _GO_PARSER_MODULE]:
+            version = fields[3] if len(fields) >= 4 else ""
+            return _GO_PARSER_MODULE.rsplit("/", 1)[-1], (
+                version if version.startswith("v") else "not detected"
+            )
+    return None
+
+
 def format_adapter_name(adapter_tokens: list[str]) -> str:
     """
     Return a compact adapter name suitable for summary output.
@@ -375,10 +423,7 @@ def format_adapter_name(adapter_tokens: list[str]) -> str:
 
 def detect_parser_version(adapter_tokens: list[str]) -> str:
     """
-    Return the parser package version inferred from the adapter command.
-
-    The adapter contract does not currently expose version metadata. For the
-    standard parser checkouts, infer it from package metadata at the checkout root.
+    Return the version from the parser checkout's package metadata.
     """
 
     repository_path = find_parser_repository_path(adapter_tokens)

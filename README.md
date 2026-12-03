@@ -18,6 +18,7 @@ Choose a suite version that targets the YINI specification your parser implement
 
 | yini-test-suite version | YINI specification target |
 | --- | --- |
+| `0.4.1rc1` | [1.0.0-RC.7](https://github.com/YINI-lang/YINI-spec/blob/f1c2381309a65325021ba5b99922fa3855e9e4a8/YINI-Specification.md) |
 | `0.4.0rc1` | [1.0.0-RC.7](https://github.com/YINI-lang/YINI-spec/blob/f1c2381309a65325021ba5b99922fa3855e9e4a8/YINI-Specification.md) |
 | `0.3.0rc2` | [1.0.0-RC.6x](https://github.com/YINI-lang/YINI-spec/blob/fa6d1c7c7005fac483085b100f3095a049d71555/YINI-Specification.md) — earlier RC.7 draft expectations |
 | `0.3.0rc1` | [1.0.0-RC.6](https://github.com/YINI-lang/YINI-spec/blob/v1.0.0-rc.6/YINI-Specification.md) |

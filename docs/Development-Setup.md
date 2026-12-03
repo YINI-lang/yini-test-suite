@@ -335,9 +335,11 @@ TypeScript parser repository has built its adapter output.
 If a Python adapter run has Unicode output problems on Windows, use the Taskfile
 commands or set `PYTHONIOENCODING=utf-8`.
 
-If the summary shows `Parser version: not detected`, check that the resolved
-adapter path is inside a `yini-parser-*` checkout with a version in the root
-`package.json` or `pyproject.toml`.
+If the summary shows `Parser version: not detected` for the Python or TypeScript
+adapter, check that the resolved adapter path is inside a `yini-parser-*` checkout
+with a version in the root `pyproject.toml` or `package.json`. For the Go adapter,
+check that `go` is on PATH and that `go version -m <adapter>` shows a version in
+the main module's `mod` line.
 
 If `format-check` reports unrelated formatting drift, keep your current change
 focused and report the existing drift separately unless the task is specifically

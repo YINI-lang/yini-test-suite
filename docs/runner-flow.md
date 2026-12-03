@@ -18,7 +18,9 @@ At the end of a run, the runner prints the `yini-test-suite` version, adapter na
 Summary: 169 passed, 4 failed, 173 total, duration 29.93 s
 ```
 
-The runner resolves relative adapter paths from the working directory. When the adapter is inside a `yini-parser-*` checkout, the summary uses the checkout name and looks for a version in its `package.json` or `pyproject.toml`. If it cannot find a version, it prints `Parser version: not detected`.
+The runner resolves relative adapter paths from the working directory. When Go is available, the runner checks the adapter executable with `go version -m`. If the build info identifies the official Go parser, the final summary uses that module name and version, even if the executable is outside the checkout. Development builds may report a version that identifies the commit.
+
+Otherwise, the runner looks for a `yini-parser-*` checkout around the adapter and uses its name and the version from its `package.json` or `pyproject.toml`. If it cannot find a version, including Go builds that report `(devel)`, it prints `Parser version: not detected`.
 
 Before case processing begins, the CLI prints the `yini-test-suite` name and version. The next line shows the selected suite, supplied command options, and the adapter name. The adapter's own arguments are omitted from this line.
 

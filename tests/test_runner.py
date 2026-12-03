@@ -861,6 +861,105 @@ def test_adapter_metadata_does_not_use_config_path(
     assert version == "not detected"
 
 
+@pytest.mark.parametrize(
+    ("binary_dir", "module_version", "expected_version"),
+    [
+        ("yini-parser-go", "v1.0.0-beta.1", "v1.0.0-beta.1"),
+        (
+            "build output",
+            "v1.0.0-beta.1.0.20261126212111-e92972293dac+dirty",
+            "v1.0.0-beta.1.0.20261126212111-e92972293dac+dirty",
+        ),
+        ("build output", "(devel)", "not detected"),
+    ],
+    ids=["checkout-release", "standalone-pseudo-version", "unversioned-build"],
+)
+def test_run_suite_reports_go_build_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    binary_dir: str,
+    module_version: str,
+    expected_version: str,
+) -> None:
+    # 1. Arrange.
+    adapter = tmp_path / binary_dir / "yini-test-adapter.exe"
+    adapter.parent.mkdir()
+    adapter.touch()
+    command = ["go", "version", "-m", str(adapter.resolve())]
+    go_output = (
+        f"{adapter}: go1.26.9\n"
+        "\tpath\tgithub.com/YINI-lang/yini-parser-go/cmd/yini-test-adapter\n"
+        f"\tmod\tgithub.com/YINI-lang/yini-parser-go\t{module_version}\n"
+        "\tdep\tgithub.com/antlr4-go/antlr/v4\tv4.13.1\n"
+    )
+    probe = Mock(return_value=subprocess.CompletedProcess(command, 0, stdout=go_output))
+    monkeypatch.setattr("yini_test.runner.subprocess.run", probe)
+    monkeypatch.setattr(
+        "yini_test.runner.run_case_group",
+        lambda **kwargs: [CaseResult(tmp_path / "example.yini", passed=True)],
+    )
+
+    # 2. Act.
+    exit_code = run_suite(
+        "smoke", "lenient", tmp_path, [str(adapter), "--input", "{input}"]
+    )
+
+    # 3. Assert.
+    assert exit_code == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert "Adapter: yini-parser-go" in lines
+    assert f"Parser version: {expected_version}" in lines
+    probe.assert_called_once()
+    assert probe.call_args.args[0] == command
+    assert probe.call_args.kwargs["env"]["GOTOOLCHAIN"] == "local"
+
+
+@pytest.mark.parametrize(
+    "probe_result",
+    [
+        FileNotFoundError(),
+        subprocess.TimeoutExpired(["go", "version", "-m"], timeout=2),
+        subprocess.CompletedProcess(["go"], 1, stdout=""),
+        subprocess.CompletedProcess(["go"], 0, stdout=""),
+        subprocess.CompletedProcess(
+            ["go"],
+            0,
+            stdout=(
+                "\tmod\texample.com/unrelated-adapter\tv2.0.0\n"
+                "\tdep\tgithub.com/YINI-lang/yini-parser-go\tv1.0.0-beta.1\n"
+            ),
+        ),
+    ],
+    ids=["no-go", "timeout", "probe-failed", "no-build-info", "different-main-module"],
+)
+def test_run_suite_falls_back_when_go_build_metadata_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    probe_result: subprocess.CompletedProcess[str] | Exception,
+) -> None:
+    # 1. Arrange.
+    adapter = tmp_path / "standalone-adapter"
+    adapter.touch()
+    monkeypatch.setattr(
+        "yini_test.runner.subprocess.run", Mock(side_effect=[probe_result])
+    )
+    monkeypatch.setattr(
+        "yini_test.runner.run_case_group",
+        lambda **kwargs: [CaseResult(tmp_path / "example.yini", passed=True)],
+    )
+
+    # 2. Act.
+    exit_code = run_suite("smoke", "lenient", tmp_path, [str(adapter)])
+
+    # 3. Assert.
+    assert exit_code == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert "Adapter: standalone-adapter" in lines
+    assert "Parser version: not detected" in lines
+
+
 def test_format_summary_rule_falls_back_for_limited_terminal_encoding() -> None:
     # Act.
     summary_rule = format_summary_rule("cp1252")
