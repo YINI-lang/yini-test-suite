@@ -4,6 +4,7 @@
 
 ## Unreleased/0.4.1rc1 - 2026 December
 - **Added:** The terminal summary shows when the run started in UTC.
+- **Added:** The CLI prints the selected suite, supplied options, and adapter name at startup.
 
 ## 0.4.0rc1 - 2026 November
 - **Fixed:** Aligned with the latest YINI Spec RC7 rules:

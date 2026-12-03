@@ -70,6 +70,8 @@ def run_suite(
     adapter_tokens: list[str],
     fail_fast: bool = False,
     show_progress: bool = False,
+    *,
+    options_text: str | None = None,
 ) -> int:
     """
     Run one test suite in the requested parser mode.
@@ -81,6 +83,7 @@ def run_suite(
     - adapter_tokens: command tokens for the adapter
     - fail_fast: stop after the first failure if True
     - show_progress: print RUN lines before each case executes
+    - options_text: formatted command options for the startup banner
 
     Returns:
     - 0 if all cases passed
@@ -98,6 +101,7 @@ def run_suite(
         fail_fast=fail_fast,
         show_group_headers=False,
         show_progress=show_progress,
+        options_text=options_text,
     )
 
 
@@ -108,6 +112,8 @@ def run_suite_matrix(
     adapter_tokens: list[str],
     fail_fast: bool = False,
     show_progress: bool = False,
+    *,
+    options_text: str | None = None,
 ) -> int:
     """
     Run selected suites across multiple parser modes.
@@ -131,6 +137,7 @@ def run_suite_matrix(
         fail_fast=fail_fast,
         show_group_headers=True,
         show_progress=show_progress,
+        options_text=options_text,
     )
 
 
@@ -142,6 +149,8 @@ def run_case_groups(
     fail_fast: bool = False,
     show_group_headers: bool = False,
     show_progress: bool = False,
+    *,
+    options_text: str | None = None,
 ) -> int:
     """
     Run concrete suite/mode groups and print one combined summary.
@@ -149,6 +158,8 @@ def run_case_groups(
 
     run_started_at = datetime.now(timezone.utc)
     print(f"yini-test-suite {__version__}")
+    if options_text is not None:
+        print(f"Options used: {options_text}")
 
     started_at = time.perf_counter()
     total_passed = 0
@@ -156,7 +167,7 @@ def run_case_groups(
     group_summaries: list[GroupSummary] = []
 
     """
-    @TODO 2026-05:
+    @TODO 2026-05 (?):
         PASS    green
         FAIL    red
         SKIP    yellow

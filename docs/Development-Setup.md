@@ -263,10 +263,12 @@ defines and runs the shared adapter contract.
 
 ## Runner Output
 
-The runner starts by printing the package name and version:
+The CLI starts by printing the package name and version, followed by the
+selected suite, supplied options, and adapter name.
 
 ```text
 yini-test-suite 0.4.0rc1
+Options used: all --all-modes --adapter yini-parser-typescript
 ```
 
 The default runner output prints `PASS`, `FAIL`, and the final summary. Add

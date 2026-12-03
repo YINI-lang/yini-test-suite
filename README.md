@@ -182,10 +182,12 @@ is wrong.
 
 ## Output
 
-A run starts with the runner name and version:
+A CLI run starts with the runner name and version, then shows the selected suite,
+supplied options, and adapter name.
 
 ```text
 yini-test-suite 0.4.0rc1
+Options used: all --all-modes --fail-fast --cases-root "my cases" --adapter yini-parser-python
 ```
 
 Each case is reported as `PASS` or `FAIL`, followed by a final summary.
