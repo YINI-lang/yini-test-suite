@@ -753,55 +753,111 @@ def test_format_adapter_name_uses_script_name_after_runner_command() -> None:
     assert adapter_name == "custom_adapter"
 
 
-def test_detect_parser_version_reads_package_json(tmp_path: Path) -> None:
-    # Arrange.
-    parser_root = tmp_path / "yini-parser-typescript"
-    adapter_path = parser_root / "dist-tools" / "tools" / "yini-test-adapter.js"
+@pytest.mark.parametrize(
+    ("repo_name", "launcher", "script", "manifest", "contents", "expected_version"),
+    [
+        pytest.param(
+            "yini-parser-typescript",
+            "node",
+            "dist-tools/tools/yini-test-adapter.js",
+            "package.json",
+            '{"name": "yini-parser", "version": "2.0.0"}',
+            "2.0.0",
+            id="typescript",
+        ),
+        pytest.param(
+            "yini-parser-python",
+            "python",
+            "tools/yini_parser_adapter.py",
+            "pyproject.toml",
+            '[project]\nname = "yini-parser"\nversion = "1.0.0rc2"\n',
+            "1.0.0rc2",
+            id="python",
+        ),
+    ],
+)
+@pytest.mark.parametrize("path_style", ["ci-relative", "sibling-relative", "absolute"])
+def test_adapter_metadata_uses_parser_checkout(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    repo_name: str,
+    launcher: str,
+    script: str,
+    manifest: str,
+    contents: str,
+    expected_version: str,
+    path_style: str,
+) -> None:
+    # 1. Arrange.
+    parser_root = tmp_path / repo_name
+    adapter_path = parser_root / script
     adapter_path.parent.mkdir(parents=True)
-    adapter_path.write_text("// adapter", encoding="utf-8")
-    (parser_root / "package.json").write_text(
-        json.dumps({"name": "yini-parser", "version": "1.6.0"}),
-        encoding="utf-8",
-    )
+    adapter_path.touch()
+    (parser_root / manifest).write_text(contents, encoding="utf-8")
+    if path_style == "ci-relative":
+        monkeypatch.chdir(parser_root)
+        adapter_token = f"./{script}"
+    else:
+        suite_root = tmp_path / "yini-test-suite"
+        suite_root.mkdir()
+        monkeypatch.chdir(suite_root)
+        adapter_token = (
+            f"../{repo_name}/{script}"
+            if path_style == "sibling-relative"
+            else str(adapter_path)
+        )
+    adapter_tokens = [launcher, adapter_token, "--input", "{input}", "--mode", "{mode}"]
 
-    # Act.
-    version = detect_parser_version(["node", str(adapter_path), "--input", "{input}"])
+    # 2. Act.
+    name = format_adapter_name(adapter_tokens)
+    version = detect_parser_version(adapter_tokens)
 
-    # Assert.
-    assert version == "1.6.0"
-
-
-def test_detect_parser_version_reads_pyproject_toml(tmp_path: Path) -> None:
-    # Arrange.
-    parser_root = tmp_path / "yini-parser-python"
-    adapter_path = parser_root / "tools" / "yini_parser_adapter.py"
-    adapter_path.parent.mkdir(parents=True)
-    adapter_path.write_text("# adapter", encoding="utf-8")
-    (parser_root / "pyproject.toml").write_text(
-        '[project]\nname = "yini-parser"\nversion = "0.2.0b1"\n',
-        encoding="utf-8",
-    )
-
-    # Act.
-    version = detect_parser_version(["python", str(adapter_path), "--input", "{input}"])
-
-    # Assert.
-    assert version == "0.2.0b1"
+    # 3. Assert.
+    assert name == repo_name
+    assert version == expected_version
 
 
 def test_detect_parser_version_returns_not_detected_without_metadata(
-    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Arrange.
+    # 1. Arrange.
     parser_root = tmp_path / "yini-parser-custom"
     adapter_path = parser_root / "tools" / "adapter.py"
     adapter_path.parent.mkdir(parents=True)
     adapter_path.write_text("# adapter", encoding="utf-8")
+    monkeypatch.chdir(parser_root)
+    adapter_tokens = ["python", "./tools/adapter.py", "--input", "{input}"]
 
-    # Act.
-    version = detect_parser_version(["python", str(adapter_path), "--input", "{input}"])
+    # 2. Act.
+    name = format_adapter_name(adapter_tokens)
+    version = detect_parser_version(adapter_tokens)
 
-    # Assert.
+    # 3. Assert.
+    assert name == "yini-parser-custom"
+    assert version == "not detected"
+
+
+def test_adapter_metadata_does_not_use_config_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # 1. Arrange.
+    parser_root = tmp_path / "yini-parser-python"
+    parser_root.mkdir()
+    (parser_root / "pyproject.toml").write_text(
+        '[project]\nversion = "1.0.0rc2"\n', encoding="utf-8"
+    )
+    (parser_root / "settings.json").write_text("{}", encoding="utf-8")
+    adapter_path = tmp_path / "external_adapter.py"
+    adapter_path.touch()
+    monkeypatch.chdir(parser_root)
+    adapter_tokens = ["python", str(adapter_path), "--config", "./settings.json"]
+
+    # 2. Act.
+    name = format_adapter_name(adapter_tokens)
+    version = detect_parser_version(adapter_tokens)
+
+    # 3. Assert.
+    assert name == "external_adapter"
     assert version == "not detected"
 
 

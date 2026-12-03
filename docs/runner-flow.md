@@ -18,6 +18,8 @@ At the end of a run, the runner prints the `yini-test-suite` version, adapter na
 Summary: 169 passed, 4 failed, 173 total, duration 29.93 s
 ```
 
+The runner resolves relative adapter paths from the working directory. When the adapter is inside a `yini-parser-*` checkout, the summary uses the checkout name and looks for a version in its `package.json` or `pyproject.toml`. If it cannot find a version, it prints `Parser version: not detected`.
+
 Before case processing begins, the CLI prints the `yini-test-suite` name and version. The next line shows the selected suite, supplied command options, and the adapter name. The adapter's own arguments are omitted from this line.
 
 Per-case `PASS` and `FAIL` lines are always printed. Use `--show-progress` to also print a `RUN` line before each case executes.

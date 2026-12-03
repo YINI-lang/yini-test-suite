@@ -48,6 +48,7 @@ from yini_test.utils.formatting import format_duration
 
 SUMMARY_RULE = "─" * 40
 SUMMARY_RULE_FALLBACK = "-" * 40
+_ADAPTER_LAUNCHERS = {"bun", "deno", "node", "npx", "py", "python", "python3"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,22 +354,9 @@ def format_adapter_name(adapter_tokens: list[str]) -> str:
     if not adapter_tokens:
         return "(none)"
 
-    for token in adapter_tokens:
-        parts = token.replace("\\", "/").split("/")
-
-        for part in parts:
-            if part.startswith("yini-parser-"):
-                return part
-
-    known_runners = {
-        "bun",
-        "deno",
-        "node",
-        "npx",
-        "py",
-        "python",
-        "python3",
-    }
+    repository_path = find_parser_repository_path(adapter_tokens)
+    if repository_path is not None:
+        return repository_path.name
 
     candidates = [
         token
@@ -379,7 +367,7 @@ def format_adapter_name(adapter_tokens: list[str]) -> str:
     for token in candidates:
         name = Path(token).stem or token
 
-        if name.lower() not in known_runners:
+        if name.lower() not in _ADAPTER_LAUNCHERS:
             return name
 
     return Path(adapter_tokens[0]).stem or adapter_tokens[0]
@@ -390,8 +378,7 @@ def detect_parser_version(adapter_tokens: list[str]) -> str:
     Return the parser package version inferred from the adapter command.
 
     The adapter contract does not currently expose version metadata. For the
-    standard sibling parser repositories, infer it from package metadata near
-    the adapter script path.
+    standard parser checkouts, infer it from package metadata at the checkout root.
     """
 
     repository_path = find_parser_repository_path(adapter_tokens)
@@ -414,22 +401,37 @@ def detect_parser_version(adapter_tokens: list[str]) -> str:
 
 def find_parser_repository_path(adapter_tokens: list[str]) -> Path | None:
     """
-    Find the parser repository path embedded in an adapter command.
+    Find the parser checkout that contains the resolved adapter path.
     """
 
-    for token in adapter_tokens:
+    if not adapter_tokens:
+        return None
+
+    program = Path(adapter_tokens[0].replace("\\", "/"))
+    if program.stem.lower() in _ADAPTER_LAUNCHERS:
+        candidates = adapter_tokens[1:]
+    else:
+        candidates = adapter_tokens[:1]
+
+    for token in candidates:
+        if not token or token.startswith("-") or "{" in token:
+            continue
+
         normalized = token.replace("\\", "/")
-        parts = normalized.split("/")
+        adapter_path = Path(normalized)
+        try:
+            # A bare command on PATH does not identify a file in this checkout.
+            if "/" not in normalized and not adapter_path.is_file():
+                continue
+            resolved_path = adapter_path.resolve()
+        except (OSError, RuntimeError, ValueError):
+            return None
 
-        for index, part in enumerate(parts):
-            if part.startswith("yini-parser-"):
-                repository_token = "/".join(parts[: index + 1])
-                repository_path = Path(repository_token)
-
-                if not repository_path.is_absolute():
-                    repository_path = Path.cwd() / repository_path
-
-                return repository_path.resolve()
+        for parent in resolved_path.parents:
+            if parent.name.startswith("yini-parser-"):
+                return parent
+        # A later path may be an argument to this adapter.
+        return None
 
     return None
 

@@ -335,9 +335,9 @@ TypeScript parser repository has built its adapter output.
 If a Python adapter run has Unicode output problems on Windows, use the Taskfile
 commands or set `PYTHONIOENCODING=utf-8`.
 
-If a parser version is shown as `unknown`, check that the adapter path is inside
-a parser repository with recognizable package metadata such as `package.json`
-or `pyproject.toml`.
+If the summary shows `Parser version: not detected`, check that the resolved
+adapter path is inside a `yini-parser-*` checkout with a version in the root
+`package.json` or `pyproject.toml`.
 
 If `format-check` reports unrelated formatting drift, keep your current change
 focused and report the existing drift separately unless the task is specifically

@@ -3,6 +3,7 @@
 **Changelog** for `yini-test-suite`.
 
 ## Unreleased/0.4.1rc1 - 2026 December
+- **Fixed:** The summary detects the adapter name and parser version when the suite is run from a parser checkout with a relative adapter path.
 - **Added:** The terminal summary shows when the run started in UTC.
 - **Added:** The CLI prints the selected suite, supplied options, and adapter name at startup.
 
