@@ -267,7 +267,7 @@ The CLI starts by printing the package name and version, followed by the
 selected suite, supplied options, and adapter name.
 
 ```text
-yini-test-suite 0.4.0rc1
+yini-test-suite 0.4.1rc1
 Options used: all --all-modes --adapter yini-parser-typescript
 ```
 
@@ -303,7 +303,7 @@ when it can be detected, YINI spec revision, selected suite, and UTC start time:
 
 ```text
 YINI Test Suite Summary
-yini-test-suite: 0.4.0rc1
+yini-test-suite: 0.4.1rc1
 Adapter: yini-parser-typescript
 Parser version: 1.6.1
 YINI spec: 1.0.0-RC.7

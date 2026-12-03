@@ -141,7 +141,7 @@ def test_cli_runs_adapter_with_spaced_paths_and_correct_modes(
     lines = completed.stdout.splitlines()
     expected_options = " ".join([suite, *options])
     assert lines[:2] == [
-        "yini-test-suite 0.4.0rc1",
+        "yini-test-suite 0.4.1rc1",
         f'Options used: {expected_options} --cases-root "{cases_root}" --adapter "fake adapter"',
     ]
     assert sum(line.startswith("Options used:") for line in lines) == 1

@@ -186,7 +186,7 @@ A CLI run starts with the runner name and version, then shows the selected suite
 supplied options, and adapter name.
 
 ```text
-yini-test-suite 0.4.0rc1
+yini-test-suite 0.4.1rc1
 Options used: all --all-modes --fail-fast --cases-root "my cases" --adapter yini-parser-python
 ```
 
@@ -195,7 +195,7 @@ Example summary header (the adapter and parser version depend on what you run):
 
 ```text
 YINI Test Suite Summary
-yini-test-suite: 0.4.0rc1
+yini-test-suite: 0.4.1rc1
 Adapter: yini-parser-typescript
 Parser version: 1.7.0
 YINI spec: 1.0.0-RC.7
