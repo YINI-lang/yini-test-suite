@@ -33,9 +33,10 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from subprocess import list2cmdline
 
 from . import __version__
-from .runner import run_suite, run_suite_matrix
+from .runner import format_adapter_name, run_suite, run_suite_matrix
 
 DEFAULT_CASES_ROOT = Path(__file__).resolve().parent / "cases"
 
@@ -109,7 +110,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--cases-root",
         type=Path,
-        default=DEFAULT_CASES_ROOT,
         help="Root directory containing test cases. Default: packaged cases",
     )
 
@@ -162,6 +162,40 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _format_run_options(args: argparse.Namespace) -> str:
+    """Describe the selected suite, supplied flags, and adapter name."""
+    options = [args.suite]
+    if args.strict:
+        options.append("--strict")
+    if args.all_modes:
+        options.append("--all-modes")
+    if args.fail_fast:
+        options.append("--fail-fast")
+    if args.show_progress:
+        options.append("--show-progress")
+    if args.cases_root is not None:
+        options.extend(["--cases-root", str(args.cases_root)])
+
+    # Identify direct script invocations without inspecting the adapter's options.
+    adapter_command = args.adapter[:1]
+    launcher = Path(adapter_command[0]).stem.lower()
+    if len(args.adapter) > 1 and launcher in {"bun", "node", "py", "python", "python3"}:
+        script = args.adapter[1]
+        if not script.startswith("-") and Path(script).suffix.lower() in {
+            ".py",
+            ".js",
+            ".cjs",
+            ".mjs",
+            ".ts",
+        }:
+            adapter_command.append(script)
+
+    options.extend(["--adapter", format_adapter_name(adapter_command)])
+    return list2cmdline(
+        [token.replace("\r", r"\r").replace("\n", r"\n") for token in options]
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """
     Parse command-line arguments and run the selected test suite.
@@ -191,14 +225,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.all_modes and args.strict:
         parser.error("--all-modes cannot be combined with --strict")
 
+    cases_root = args.cases_root if args.cases_root is not None else DEFAULT_CASES_ROOT
+    options_text = _format_run_options(args)
+
     if args.all_modes:
         return run_suite_matrix(
             suite=args.suite,
             modes=["lenient", "strict"],
-            cases_root=args.cases_root,
+            cases_root=cases_root,
             adapter_tokens=args.adapter,
             fail_fast=args.fail_fast,
             show_progress=args.show_progress,
+            options_text=options_text,
         )
 
     # Convert the boolean CLI flag into the explicit mode string expected
@@ -212,8 +250,9 @@ def main(argv: list[str] | None = None) -> int:
     return run_suite(
         suite=args.suite,
         mode=mode,
-        cases_root=args.cases_root,
+        cases_root=cases_root,
         adapter_tokens=args.adapter,
         fail_fast=args.fail_fast,
         show_progress=args.show_progress,
+        options_text=options_text,
     )

@@ -9,6 +9,7 @@ expected-output loading, and diff formatting live in dedicated helper modules.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from importlib import resources
 import json
 from pathlib import Path
@@ -47,6 +48,7 @@ from yini_test.utils.formatting import format_duration
 
 SUMMARY_RULE = "─" * 40
 SUMMARY_RULE_FALLBACK = "-" * 40
+_ADAPTER_LAUNCHERS = {"bun", "deno", "node", "npx", "py", "python", "python3"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +71,8 @@ def run_suite(
     adapter_tokens: list[str],
     fail_fast: bool = False,
     show_progress: bool = False,
+    *,
+    options_text: str | None = None,
 ) -> int:
     """
     Run one test suite in the requested parser mode.
@@ -80,6 +84,7 @@ def run_suite(
     - adapter_tokens: command tokens for the adapter
     - fail_fast: stop after the first failure if True
     - show_progress: print RUN lines before each case executes
+    - options_text: formatted command options for the startup banner
 
     Returns:
     - 0 if all cases passed
@@ -97,6 +102,7 @@ def run_suite(
         fail_fast=fail_fast,
         show_group_headers=False,
         show_progress=show_progress,
+        options_text=options_text,
     )
 
 
@@ -107,6 +113,8 @@ def run_suite_matrix(
     adapter_tokens: list[str],
     fail_fast: bool = False,
     show_progress: bool = False,
+    *,
+    options_text: str | None = None,
 ) -> int:
     """
     Run selected suites across multiple parser modes.
@@ -130,6 +138,7 @@ def run_suite_matrix(
         fail_fast=fail_fast,
         show_group_headers=True,
         show_progress=show_progress,
+        options_text=options_text,
     )
 
 
@@ -141,12 +150,17 @@ def run_case_groups(
     fail_fast: bool = False,
     show_group_headers: bool = False,
     show_progress: bool = False,
+    *,
+    options_text: str | None = None,
 ) -> int:
     """
     Run concrete suite/mode groups and print one combined summary.
     """
 
+    run_started_at = datetime.now(timezone.utc)
     print(f"yini-test-suite {__version__}")
+    if options_text is not None:
+        print(f"Options used: {options_text}")
 
     started_at = time.perf_counter()
     total_passed = 0
@@ -154,7 +168,7 @@ def run_case_groups(
     group_summaries: list[GroupSummary] = []
 
     """
-    @TODO 2026-05:
+    @TODO 2026-05 (?):
         PASS    green
         FAIL    red
         SKIP    yellow
@@ -214,6 +228,7 @@ def run_case_groups(
         adapter_name=format_adapter_name(adapter_tokens),
         parser_version=detect_parser_version(adapter_tokens),
         selected_suite=selected_suite,
+        run_started_at=run_started_at,
         group_summaries=group_summaries,
         total_passed=total_passed,
         total_failed=total_failed,
@@ -228,6 +243,7 @@ def print_summary(
     adapter_name: str,
     parser_version: str,
     selected_suite: str,
+    run_started_at: datetime,
     group_summaries: list[GroupSummary],
     total_passed: int,
     total_failed: int,
@@ -248,6 +264,7 @@ def print_summary(
     print(f"Parser version: {parser_version}")
     print(f"YINI spec: {get_yini_spec_revision()}")
     print(f'Test suite: "{selected_suite}"')
+    print(f"Run started: {run_started_at:%Y-%m-%d %H:%M:%S UTC}")
     print()
     print(
         f"{'Suite':<9}{'Mode':<9}{'Passed':>6}{'Failed':>8}{'Total':>7}{'Duration':>10}"
@@ -337,22 +354,9 @@ def format_adapter_name(adapter_tokens: list[str]) -> str:
     if not adapter_tokens:
         return "(none)"
 
-    for token in adapter_tokens:
-        parts = token.replace("\\", "/").split("/")
-
-        for part in parts:
-            if part.startswith("yini-parser-"):
-                return part
-
-    known_runners = {
-        "bun",
-        "deno",
-        "node",
-        "npx",
-        "py",
-        "python",
-        "python3",
-    }
+    repository_path = find_parser_repository_path(adapter_tokens)
+    if repository_path is not None:
+        return repository_path.name
 
     candidates = [
         token
@@ -363,7 +367,7 @@ def format_adapter_name(adapter_tokens: list[str]) -> str:
     for token in candidates:
         name = Path(token).stem or token
 
-        if name.lower() not in known_runners:
+        if name.lower() not in _ADAPTER_LAUNCHERS:
             return name
 
     return Path(adapter_tokens[0]).stem or adapter_tokens[0]
@@ -374,8 +378,7 @@ def detect_parser_version(adapter_tokens: list[str]) -> str:
     Return the parser package version inferred from the adapter command.
 
     The adapter contract does not currently expose version metadata. For the
-    standard sibling parser repositories, infer it from package metadata near
-    the adapter script path.
+    standard parser checkouts, infer it from package metadata at the checkout root.
     """
 
     repository_path = find_parser_repository_path(adapter_tokens)
@@ -398,22 +401,37 @@ def detect_parser_version(adapter_tokens: list[str]) -> str:
 
 def find_parser_repository_path(adapter_tokens: list[str]) -> Path | None:
     """
-    Find the parser repository path embedded in an adapter command.
+    Find the parser checkout that contains the resolved adapter path.
     """
 
-    for token in adapter_tokens:
+    if not adapter_tokens:
+        return None
+
+    program = Path(adapter_tokens[0].replace("\\", "/"))
+    if program.stem.lower() in _ADAPTER_LAUNCHERS:
+        candidates = adapter_tokens[1:]
+    else:
+        candidates = adapter_tokens[:1]
+
+    for token in candidates:
+        if not token or token.startswith("-") or "{" in token:
+            continue
+
         normalized = token.replace("\\", "/")
-        parts = normalized.split("/")
+        adapter_path = Path(normalized)
+        try:
+            # A bare command on PATH does not identify a file in this checkout.
+            if "/" not in normalized and not adapter_path.is_file():
+                continue
+            resolved_path = adapter_path.resolve()
+        except (OSError, RuntimeError, ValueError):
+            return None
 
-        for index, part in enumerate(parts):
-            if part.startswith("yini-parser-"):
-                repository_token = "/".join(parts[: index + 1])
-                repository_path = Path(repository_token)
-
-                if not repository_path.is_absolute():
-                    repository_path = Path.cwd() / repository_path
-
-                return repository_path.resolve()
+        for parent in resolved_path.parents:
+            if parent.name.startswith("yini-parser-"):
+                return parent
+        # A later path may be an argument to this adapter.
+        return None
 
     return None
 
