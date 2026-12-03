@@ -1,10 +1,12 @@
 # tests/test_runner.py
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
 import sys
+from unittest.mock import Mock
 
 import pytest
 
@@ -363,7 +365,7 @@ def test_run_suite_matrix_runs_groups_in_suite_then_mode_order(
     output = capsys.readouterr().out
 
     assert exit_code == 0
-    assert output.startswith("yini-test-suite 0.4.0rc1\n")
+    assert output.startswith("yini-test-suite 0.4.1rc1\n")
     assert calls == [
         ("smoke", "lenient"),
         ("smoke", "strict"),
@@ -373,7 +375,7 @@ def test_run_suite_matrix_runs_groups_in_suite_then_mode_order(
     assert "YINI Test Suite Summary" in output
     assert "Adapter: adapter" in output
     assert "Parser version: not detected" in output
-    assert "yini-test-suite: 0.4.0rc1" in output
+    assert "yini-test-suite: 0.4.1rc1" in output
     assert 'Test suite: "all"' in output
     assert "YINI spec: 1.0.0-RC.7x" in output
     assert "PASS  " in output
@@ -382,11 +384,11 @@ def test_run_suite_matrix_runs_groups_in_suite_then_mode_order(
     assert "golden   strict" in output
     assert "Result:  PASS" in output
     assert "Summary: 4 passed, 0 failed, 4 total" in output
-    assert output.index("yini-test-suite 0.4.0rc1") < output.index("PASS  ")
+    assert output.index("yini-test-suite 0.4.1rc1") < output.index("PASS  ")
     assert output.index("YINI Test Suite Summary") < output.index(
-        "yini-test-suite: 0.4.0rc1"
+        "yini-test-suite: 0.4.1rc1"
     )
-    assert output.index("yini-test-suite: 0.4.0rc1") < output.index("Adapter: adapter")
+    assert output.index("yini-test-suite: 0.4.1rc1") < output.index("Adapter: adapter")
     assert output.index("Adapter: adapter") < output.index(
         "Parser version: not detected"
     )
@@ -394,6 +396,56 @@ def test_run_suite_matrix_runs_groups_in_suite_then_mode_order(
         "YINI spec: 1.0.0-RC.7x"
     )
     assert output.index("YINI spec: 1.0.0-RC.7x") < output.index('Test suite: "all"')
+
+
+@pytest.mark.parametrize(
+    ("all_modes", "fail_fast"),
+    [(False, False), (True, False), (True, True)],
+    ids=["single-mode", "combined", "fail-fast"],
+)
+def test_summary_reports_utc_time_from_before_case_execution(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    all_modes: bool,
+    fail_fast: bool,
+) -> None:
+    # 1. Arrange.
+    now = datetime(2026, 12, 3, 19, 42, 5, tzinfo=timezone.utc)
+    fake_clock = Mock()
+    fake_clock.now.side_effect = lambda tz: now.astimezone(tz)
+
+    def fake_run_case_group(**kwargs: object) -> list[CaseResult]:
+        nonlocal now
+        now = now.replace(second=6)
+        return [CaseResult(tmp_path / "example.yini", passed=not fail_fast)]
+
+    monkeypatch.setattr("yini_test.runner.datetime", fake_clock)
+    monkeypatch.setattr("yini_test.runner.run_case_group", fake_run_case_group)
+    monkeypatch.setattr(
+        "yini_test.runner.detect_parser_version", lambda adapter_tokens: "not detected"
+    )
+
+    # 2. Act.
+    if all_modes:
+        exit_code = run_suite_matrix(
+            "all", ["lenient", "strict"], tmp_path, ["adapter"], fail_fast=fail_fast
+        )
+    else:
+        exit_code = run_suite("all", "lenient", tmp_path, ["adapter"])
+
+    # 3. Assert.
+    assert exit_code == (1 if fail_fast else 0)
+    fake_clock.now.assert_called_once_with(timezone.utc)
+    lines = capsys.readouterr().out.splitlines()
+    suite_line = lines.index('Test suite: "all"')
+    assert lines[suite_line + 1 : suite_line + 3] == [
+        "Run started: 2026-12-03 19:42:05 UTC",
+        "",
+    ]
+    assert " ".join(lines[suite_line + 3].split()) == (
+        "Suite Mode Passed Failed Total Duration"
+    )
 
 
 def test_run_suite_matrix_summary_lists_failed_groups(
@@ -453,7 +505,7 @@ def test_run_suite_matrix_summary_lists_failed_groups(
     assert exit_code == 1
     assert "Adapter: yini-parser-typescript" in output
     assert "Parser version: 1.6.0" in output
-    assert "yini-test-suite: 0.4.0rc1" in output
+    assert "yini-test-suite: 0.4.1rc1" in output
     assert 'Test suite: "all"' in output
     assert "YINI spec: 1.0.0-RC.7x" in output
     assert "Summary: 3 passed, 1 failed, 4 total" in output
@@ -701,55 +753,111 @@ def test_format_adapter_name_uses_script_name_after_runner_command() -> None:
     assert adapter_name == "custom_adapter"
 
 
-def test_detect_parser_version_reads_package_json(tmp_path: Path) -> None:
-    # Arrange.
-    parser_root = tmp_path / "yini-parser-typescript"
-    adapter_path = parser_root / "dist-tools" / "tools" / "yini-test-adapter.js"
+@pytest.mark.parametrize(
+    ("repo_name", "launcher", "script", "manifest", "contents", "expected_version"),
+    [
+        pytest.param(
+            "yini-parser-typescript",
+            "node",
+            "dist-tools/tools/yini-test-adapter.js",
+            "package.json",
+            '{"name": "yini-parser", "version": "2.0.0"}',
+            "2.0.0",
+            id="typescript",
+        ),
+        pytest.param(
+            "yini-parser-python",
+            "python",
+            "tools/yini_parser_adapter.py",
+            "pyproject.toml",
+            '[project]\nname = "yini-parser"\nversion = "1.0.0rc2"\n',
+            "1.0.0rc2",
+            id="python",
+        ),
+    ],
+)
+@pytest.mark.parametrize("path_style", ["ci-relative", "sibling-relative", "absolute"])
+def test_adapter_metadata_uses_parser_checkout(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    repo_name: str,
+    launcher: str,
+    script: str,
+    manifest: str,
+    contents: str,
+    expected_version: str,
+    path_style: str,
+) -> None:
+    # 1. Arrange.
+    parser_root = tmp_path / repo_name
+    adapter_path = parser_root / script
     adapter_path.parent.mkdir(parents=True)
-    adapter_path.write_text("// adapter", encoding="utf-8")
-    (parser_root / "package.json").write_text(
-        json.dumps({"name": "yini-parser", "version": "1.6.0"}),
-        encoding="utf-8",
-    )
+    adapter_path.touch()
+    (parser_root / manifest).write_text(contents, encoding="utf-8")
+    if path_style == "ci-relative":
+        monkeypatch.chdir(parser_root)
+        adapter_token = f"./{script}"
+    else:
+        suite_root = tmp_path / "yini-test-suite"
+        suite_root.mkdir()
+        monkeypatch.chdir(suite_root)
+        adapter_token = (
+            f"../{repo_name}/{script}"
+            if path_style == "sibling-relative"
+            else str(adapter_path)
+        )
+    adapter_tokens = [launcher, adapter_token, "--input", "{input}", "--mode", "{mode}"]
 
-    # Act.
-    version = detect_parser_version(["node", str(adapter_path), "--input", "{input}"])
+    # 2. Act.
+    name = format_adapter_name(adapter_tokens)
+    version = detect_parser_version(adapter_tokens)
 
-    # Assert.
-    assert version == "1.6.0"
-
-
-def test_detect_parser_version_reads_pyproject_toml(tmp_path: Path) -> None:
-    # Arrange.
-    parser_root = tmp_path / "yini-parser-python"
-    adapter_path = parser_root / "tools" / "yini_parser_adapter.py"
-    adapter_path.parent.mkdir(parents=True)
-    adapter_path.write_text("# adapter", encoding="utf-8")
-    (parser_root / "pyproject.toml").write_text(
-        '[project]\nname = "yini-parser"\nversion = "0.2.0b1"\n',
-        encoding="utf-8",
-    )
-
-    # Act.
-    version = detect_parser_version(["python", str(adapter_path), "--input", "{input}"])
-
-    # Assert.
-    assert version == "0.2.0b1"
+    # 3. Assert.
+    assert name == repo_name
+    assert version == expected_version
 
 
 def test_detect_parser_version_returns_not_detected_without_metadata(
-    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Arrange.
+    # 1. Arrange.
     parser_root = tmp_path / "yini-parser-custom"
     adapter_path = parser_root / "tools" / "adapter.py"
     adapter_path.parent.mkdir(parents=True)
     adapter_path.write_text("# adapter", encoding="utf-8")
+    monkeypatch.chdir(parser_root)
+    adapter_tokens = ["python", "./tools/adapter.py", "--input", "{input}"]
 
-    # Act.
-    version = detect_parser_version(["python", str(adapter_path), "--input", "{input}"])
+    # 2. Act.
+    name = format_adapter_name(adapter_tokens)
+    version = detect_parser_version(adapter_tokens)
 
-    # Assert.
+    # 3. Assert.
+    assert name == "yini-parser-custom"
+    assert version == "not detected"
+
+
+def test_adapter_metadata_does_not_use_config_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # 1. Arrange.
+    parser_root = tmp_path / "yini-parser-python"
+    parser_root.mkdir()
+    (parser_root / "pyproject.toml").write_text(
+        '[project]\nversion = "1.0.0rc2"\n', encoding="utf-8"
+    )
+    (parser_root / "settings.json").write_text("{}", encoding="utf-8")
+    adapter_path = tmp_path / "external_adapter.py"
+    adapter_path.touch()
+    monkeypatch.chdir(parser_root)
+    adapter_tokens = ["python", str(adapter_path), "--config", "./settings.json"]
+
+    # 2. Act.
+    name = format_adapter_name(adapter_tokens)
+    version = detect_parser_version(adapter_tokens)
+
+    # 3. Assert.
+    assert name == "external_adapter"
     assert version == "not detected"
 
 

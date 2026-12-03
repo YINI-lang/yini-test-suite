@@ -107,7 +107,9 @@ def run_cli(
     ("suite", "options", "expected_groups"),
     [
         pytest.param("smoke", [], [("smoke", "lenient")], id="default-lenient"),
-        pytest.param("smoke", ["--strict"], [("smoke", "strict")], id="strict"),
+        pytest.param(
+            "smoke", ["--strict", "--show-progress"], [("smoke", "strict")], id="strict"
+        ),
         pytest.param(
             "all",
             ["--all-modes"],
@@ -127,17 +129,26 @@ def test_cli_runs_adapter_with_spaced_paths_and_correct_modes(
     options: list[str],
     expected_groups: list[tuple[str, str]],
 ) -> None:
-    # Act.
+    # 1. Arrange.
+    cases_root, _, calls_path = cli_project
+
+    # 2. Act.
     completed = run_cli(cli_project, suite, options)
 
-    # Assert.
+    # 3. Assert.
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert completed.stderr == ""
+    lines = completed.stdout.splitlines()
+    expected_options = " ".join([suite, *options])
+    assert lines[:2] == [
+        "yini-test-suite 0.4.1rc1",
+        f'Options used: {expected_options} --cases-root "{cases_root}" --adapter "fake adapter"',
+    ]
+    assert sum(line.startswith("Options used:") for line in lines) == 1
     total = len(expected_groups) * 3
     assert f"Summary: {total} passed, 0 failed, {total} total" in completed.stdout
     assert "Result:  PASS" in completed.stdout
     assert completed.stdout.count("PASS  ") == total
-    cases_root, _, calls_path = cli_project
     calls = [
         json.loads(line) for line in calls_path.read_text(encoding="utf-8").splitlines()
     ]
@@ -165,17 +176,20 @@ def test_cli_returns_failure_with_correct_execution_counts(
     passed: int,
     total: int,
 ) -> None:
-    # Arrange.
+    # 1. Arrange.
     cases_root, _, calls_path = cli_project
     expected_path = cases_root / "smoke" / "lenient" / "valid" / "sample.strict.json"
     expected_path.write_text("{}", encoding="utf-8")
 
-    # Act.
+    # 2. Act.
     completed = run_cli(cli_project, suite, options)
 
-    # Assert.
+    # 3. Assert.
     assert completed.returncode == 1, completed.stdout + completed.stderr
     assert completed.stderr == ""
+    assert ("--fail-fast" in completed.stdout.splitlines()[1]) == (
+        "--fail-fast" in options
+    )
     assert "Output mismatch for valid case" in completed.stdout
     assert f"Summary: {passed} passed, 1 failed, {total} total" in completed.stdout
     assert "Result:  FAIL" in completed.stdout

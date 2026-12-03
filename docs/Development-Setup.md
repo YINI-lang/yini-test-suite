@@ -263,10 +263,12 @@ defines and runs the shared adapter contract.
 
 ## Runner Output
 
-The runner starts by printing the package name and version:
+The CLI starts by printing the package name and version, followed by the
+selected suite, supplied options, and adapter name.
 
 ```text
-yini-test-suite 0.4.0rc1
+yini-test-suite 0.4.1rc1
+Options used: all --all-modes --adapter yini-parser-typescript
 ```
 
 The default runner output prints `PASS`, `FAIL`, and the final summary. Add
@@ -297,15 +299,16 @@ If a test case fails, `yini-test-suite` prints the difference showing the
 expected output and the actual parser output.
 
 The summary identifies the test-suite version, adapter, parser package version
-when it can be detected, YINI spec revision, and selected suite:
+when it can be detected, YINI spec revision, selected suite, and UTC start time:
 
 ```text
 YINI Test Suite Summary
-yini-test-suite: 0.4.0rc1
+yini-test-suite: 0.4.1rc1
 Adapter: yini-parser-typescript
 Parser version: 1.6.1
 YINI spec: 1.0.0-RC.7x
 Test suite: "all"
+Run started: 2026-12-03 19:42:05 UTC
 ```
 
 ## Useful Environment Variables
@@ -332,9 +335,9 @@ TypeScript parser repository has built its adapter output.
 If a Python adapter run has Unicode output problems on Windows, use the Taskfile
 commands or set `PYTHONIOENCODING=utf-8`.
 
-If a parser version is shown as `unknown`, check that the adapter path is inside
-a parser repository with recognizable package metadata such as `package.json`
-or `pyproject.toml`.
+If the summary shows `Parser version: not detected`, check that the resolved
+adapter path is inside a `yini-parser-*` checkout with a version in the root
+`package.json` or `pyproject.toml`.
 
 If `format-check` reports unrelated formatting drift, keep your current change
 focused and report the existing drift separately unless the task is specifically

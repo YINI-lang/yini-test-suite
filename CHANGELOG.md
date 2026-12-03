@@ -2,7 +2,7 @@
 
 **Changelog** for `yini-test-suite`.
 
-## Unreleased/Upcoming RC.7x -
+## Unreleased/Upcoming (RC.7x) -
 
 - **Added:** Golden list cases in both modes cover a comma at the start of a line and a comma on a line of its own between two elements.
 - **Added:** Golden cases in both modes reject literal NUL (U+0000, the control character with numeric value zero) in single-line and triple-quoted Raw and Escaped Strings. Write `e"\0"` to produce a string containing one NUL character. The cases also check that string values preserve tab, DEL, and U+0085.
@@ -15,6 +15,11 @@
 - **Added:** Block String cases in both modes check that literal tabs survive, LF, CRLF, and CR become LF between content lines, and each of the other 29 characters in `U+0000` through `U+001F` causes a parse error. Git attributes and corpus tests preserve the fixtures' literal bytes.
 - **Added:** Strict and lenient golden cases for comments after Block String closing quotes, after a concatenation operator, and after a list comma.
 - **Added:** Lowercase, title-case, uppercase, and mixed-case `None` keys in the existing Boolean/null key fixtures for both modes.
+
+## 0.4.1rc1 (RC.7) - 2026 December
+- **Fixed:** The summary detects the adapter name and parser version when the suite is run from a parser checkout with a relative adapter path.
+- **Added:** The terminal summary shows when the run started in UTC.
+- **Added:** The CLI prints the selected suite, supplied options, and adapter name at startup.
 
 ## 0.4.0rc1 (RC.7) - 2026 November
 - **Fixed:** Aligned with the latest YINI Spec RC7 rules:
