@@ -189,6 +189,19 @@ The `%` form remains valid and has the same value as `0b`. Its warning fixtures
 match `%`, `deprecated`, and `0b` in `stderr` to check the deprecation diagnostic
 and the recommendation to use `0b` without requiring a complete message.
 
+Section 5.3.1 recommends a space or tab before an unquoted section name that
+starts with `_`. This corpus requires a readability warning in both modes when
+that whitespace is missing, including when the entire name is `_` (`^_`).
+Each readability-warning fixture has one triggering header and matches `space or tab`,
+`unquoted section name`, and `_` in `stderr`. Suggested wording is: "Add a space
+or tab before an unquoted section name starting with `_` for readability."
+The warning must preserve the section name and depth. For example, `^_^_a`
+and `^_^ _a` both name `_a` at depth 2.
+
+The space, tab, and backticked-name valid fixtures check parsed output.
+Valid cases do not assert the absence of warnings. Parser-level tests should
+check that these forms do not produce this readability warning.
+
 A document declaring `@yini lenient` and parsed in strict mode requires a
 mode-mismatch warning and must still pass all strict-mode checks. A document
 declaring `@yini strict` and parsed in lenient mode must fail. The successful

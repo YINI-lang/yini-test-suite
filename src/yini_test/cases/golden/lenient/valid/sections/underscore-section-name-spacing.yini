@@ -1,0 +1,15 @@
+@yini
+
+// Space and tab separate the marker from an unquoted name.
+^ _
+value = 1
+
+^_^ _space
+value = 2
+
+^_^	_tab
+value = 3
+
+// A backticked name may follow the marker without whitespace.
+^_^`_quoted`
+value = 4

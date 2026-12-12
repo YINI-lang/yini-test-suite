@@ -1,0 +1,6 @@
+@yini
+
+// The marker sequence `^_^` has depth 2; `_a` is the name.
+^ Root
+^_^_a
+value = 1

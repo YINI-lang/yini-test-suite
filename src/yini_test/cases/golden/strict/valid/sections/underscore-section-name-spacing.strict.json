@@ -1,0 +1,14 @@
+{
+    "_": {
+        "value": 1,
+        "_space": {
+            "value": 2
+        },
+        "_tab": {
+            "value": 3
+        },
+        "_quoted": {
+            "value": 4
+        }
+    }
+}

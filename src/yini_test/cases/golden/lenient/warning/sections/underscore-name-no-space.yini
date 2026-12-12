@@ -1,0 +1,5 @@
+@yini
+
+// The unquoted name `_name` needs a readability warning.
+^_name
+value = 1

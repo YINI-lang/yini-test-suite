@@ -1,0 +1,11 @@
+[
+    {
+        "contains": "space or tab"
+    },
+    {
+        "contains": "unquoted section name"
+    },
+    {
+        "contains": "_"
+    }
+]

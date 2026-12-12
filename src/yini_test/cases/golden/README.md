@@ -45,6 +45,12 @@ recommended warning, following [the case contract](../../../../docs/case-contrac
 The specification uses SHOULD for that warning, so its absence alone does not
 make the YINI document invalid. Parents containing subsections are not empty.
 
+Unquoted section names starting with `_` require a readability warning in both
+modes when no space or tab separates the marker sequence from the name.
+Separate fixtures cover `^_`, `^_name`, and `^_^_a`. Each must succeed with the
+expected name and depth, following [the case contract](../../../../docs/case-contract.md).
+Valid fixtures also cover spaces, tabs, and backticked names.
+
 Block String cases use the `b` and `block` prefixes. The former `command` prefix
 must fail in both modes. Valid cases cover structural indentation, blank lines,
 literal tabs, LF normalization for LF, CRLF, and CR, comments after closing
