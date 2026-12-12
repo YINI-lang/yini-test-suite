@@ -1,0 +1,4 @@
+@yini
+
+^ Concat
+value = "a" ++42

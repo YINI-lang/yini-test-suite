@@ -1,0 +1,7 @@
+{
+    "Concat": {
+        "tabAfterOperator": "a-42",
+        "lineBreakAfterOperator": "a42",
+        "spaceAfterComment": "a42"
+    }
+}

@@ -1,0 +1,6 @@
+@yini strict
+
+^ Concat
+value = "a" + -42
+
+/END

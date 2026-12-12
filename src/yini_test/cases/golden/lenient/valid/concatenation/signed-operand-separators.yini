@@ -1,0 +1,10 @@
+@yini
+
+^ Concat
+tabAfterOperator = "a"+	-42
+
+// The line break alone separates the operator from the sign.
+lineBreakAfterOperator = "a"+
++42
+
+spaceAfterComment = "a"+/* note */ +42
