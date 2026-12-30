@@ -4,6 +4,8 @@
 
 ## Unreleased/Upcoming (RC.7x) -
 
+- **Changed:** Strict lists and inline objects accept one trailing comma. A strict parse of a document declaring `@yini lenient` still reports a mode-mismatch warning.
+- **Changed:** UTF-8 BOM acceptance checks run in an opt-in profile, since the specification allows readers to reject BOM-prefixed files.
 - **Added:** Golden list cases in both modes cover a comma at the start of a line and a comma on a line of its own between two elements.
 - **Added:** Golden cases in both modes reject literal NUL (U+0000, the control character with numeric value zero) in single-line and triple-quoted Raw and Escaped Strings. Write `e"\0"` to produce a string containing one NUL character. The cases also check that string values preserve tab, DEL, and U+0085.
 - **Added:** Golden cases reject an octal escape with four digits or a value above `377` octal, and reject an ASCII digit after `\0`. Valid examples cover LF, NUL followed by digits, and a non-ASCII digit immediately after an escape.

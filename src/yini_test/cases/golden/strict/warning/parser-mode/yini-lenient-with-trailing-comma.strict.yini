@@ -1,0 +1,7 @@
+@yini lenient
+
+^ Lists
+// Valid in strict mode with a mode-mismatch warning.
+items = [1, 2,]
+
+/END

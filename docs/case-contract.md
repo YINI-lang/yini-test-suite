@@ -49,6 +49,15 @@ cases/
 
 ---
 
+## Optional UTF-8 BOM profile
+
+The `cases/profiles/utf8-bom` directory is a separate case root with the usual
+`golden` and mode directories. Use `golden --all-modes --cases-root <profile-path>`
+to check BOM acceptance for implementations that support it. The default case
+root selects the core smoke and golden suites.
+
+---
+
 ## Case Corpus Manifest
 
 The packaged case corpus SHOULD include `cases/manifest.json`.

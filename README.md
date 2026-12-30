@@ -110,6 +110,16 @@ Modes:
 - `--strict` runs strict-mode cases.
 - `--all-modes` runs both lenient and strict mode and prints one combined summary.
 
+### Optional UTF-8 BOM profile
+
+YINI allows readers to accept an initial UTF-8 byte order mark (BOM). The
+default suites apply to both reader policies. From a source checkout, use the
+opt-in profile to check that a reader with BOM support accepts it in both modes.
+
+```bash
+yini-test-suite golden --all-modes --cases-root src/yini_test/cases/profiles/utf8-bom --adapter python path/to/adapter.py --input "{input}" --mode "{mode}"
+```
+
 ---
 
 ## 🔌 Adapter Contract
